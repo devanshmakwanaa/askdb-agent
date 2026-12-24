@@ -1,8 +1,16 @@
 import json
+import os
+import uuid
+from pathlib import Path
 
+import psycopg
 import pytest
+from psycopg.conninfo import make_conninfo
 
+from askdb.db import Database
 from askdb.questions import Question
+
+ROOT = Path(__file__).parent.parent
 
 # How many questions BIRD Mini-Dev 2026 has for each database.
 SIZES = {"california_schools": 30, "card_games": 52, "codebase_community": 49,
@@ -47,3 +55,54 @@ def data_dir(tmp_path):
     schemas.parent.mkdir(parents=True)
     schemas.write_text(json.dumps({"formula_1": schema}), encoding="utf-8")
     return tmp_path
+
+
+@pytest.fixture(scope="session")
+def admin_dsn():
+    dsn = os.environ.get("ASKDB_TEST_ADMIN_DSN")
+    if not dsn:
+        pytest.fail("Set ASKDB_TEST_ADMIN_DSN to a PostgreSQL superuser login, for example "
+                    "'host=127.0.0.1 user=postgres password=postgres dbname=postgres'. "
+                    "The tests make their own throwaway database there.")
+    return dsn
+
+
+@pytest.fixture(scope="session")
+def test_database(admin_dsn):
+    """A throwaway copy of the tiny Formula 1 database, dropped at the end."""
+    name = f"askdb_test_{uuid.uuid4().hex[:8]}"
+    with psycopg.connect(admin_dsn, autocommit=True) as conn:
+        conn.execute(f"CREATE DATABASE {name}")
+    owner = make_conninfo(admin_dsn, dbname=name)
+    with psycopg.connect(owner, autocommit=True) as conn:
+        for script in ("tests/fixture_db.sql", "sql/reader.sql"):
+            conn.execute((ROOT / script).read_text(encoding="utf-8"))
+    yield owner
+    with psycopg.connect(admin_dsn, autocommit=True) as conn:
+        conn.execute(f"DROP DATABASE {name} WITH (FORCE)")
+
+
+@pytest.fixture
+def dsn(test_database):
+    """The same database, as the read-only login the agents use."""
+    return make_conninfo(test_database, user="askdb_reader", password="askdb_reader")
+
+
+@pytest.fixture
+def db(dsn):
+    database = Database(dsn)
+    yield database
+    database.close()
+
+
+@pytest.fixture
+def admin_count(test_database):
+    def count(table):
+        with psycopg.connect(test_database) as conn:
+            return conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
+    return count
+
+
+@pytest.fixture
+def question():
+    return make_question()
