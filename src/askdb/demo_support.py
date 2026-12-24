@@ -68,8 +68,9 @@ def _describe_call(tool: str, arguments: dict, result: str) -> tuple[str, str]:
         return f"Built the step{name}", outcome.split(",")[0] if not outcome.startswith("Error") else outcome
     if tool == "run_sql":
         return "Ran a query", lines[0].split(",")[0] if not lines[0].startswith("Error") else lines[0]
-    if tool == "submit":
-        return "Handed in the query", "" if lines[0] == "Submitted." else lines[0]
+    if tool in ("submit", "reply"):
+        did = "Handed in the query" if tool == "submit" else "Wrote its query as plain text"
+        return did, "" if lines[0] == "Submitted." else lines[0]
     return f"Tried `{tool}`", lines[0]
 
 

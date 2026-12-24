@@ -24,7 +24,12 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - ./data/BIRD_dev.sql:/data/BIRD_dev.sql:ro
+      - type: bind
+        source: ./data/BIRD_dev.sql     # from `python -m askdb.fetch --data data`
+        target: /data/BIRD_dev.sql
+        read_only: true
+        bind:
+          create_host_path: false       # without the file, stop with an error instead of making an empty folder
       - ./scripts:/scripts:ro
       - ./sql:/sql:ro
     command: bash /scripts/load_postgres.sh /data/BIRD_dev.sql "host=db user=postgres password=postgres"

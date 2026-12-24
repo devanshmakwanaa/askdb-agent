@@ -34,8 +34,8 @@ def fake_questions():
 
 def write_data(folder, rows):
     """Questions in the same three files BIRD publishes."""
-    schema = ("CREATE TABLE results (\n    resultid integer\n);\n\nCREATE TABLE drivers (\n    driverid integer\n);"
-              "\n\nCREATE TABLE races (\n    raceid integer\n);")
+    schema = "\n\n".join(f'CREATE TABLE "{table}" (\n    "{column}" bigint, -- unique number; example: [2, 3]\n);'
+                         for table, column in [("results", "resultid"), ("drivers", "driverid"), ("races", "raceid")])
 
     def prompt(row):
         block = f"{row['evidence']}\n{row['question']}" if row["evidence"] else row["question"]

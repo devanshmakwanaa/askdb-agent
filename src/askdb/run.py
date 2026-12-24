@@ -87,6 +87,7 @@ def run_setup(setup: str, questions: list[Question], dsn: str, chat: Chat, out: 
                     print(f"{setup}: {count} of {len(todo)}, about {left:.0f} minutes left", flush=True)
     while not databases.empty():
         databases.get().close()
+    print(f"{setup}: {len(todo)} questions in {(time.perf_counter() - start) / 60:.1f} minutes", flush=True)
     for reason, count in Counter(missing.values()).items():
         print(f"{setup}: {count} without an answer yet. {reason}", flush=True)
     return sorted(missing)

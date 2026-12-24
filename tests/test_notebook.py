@@ -143,6 +143,7 @@ def test_unfinished_setups_are_named_and_still_saved(run_notebook, tmp_path, cap
     assert "run_and_fix" in capsys.readouterr().out.splitlines()[-1]
     assert [module for module, _ in askdb_commands(machine)][-1] == "run"    # no report on half the results
     assert (tmp_path / "kaggle/working/results.zip").exists()
+    assert (tmp_path / "kaggle/working/results/trial/qwen3-coder-30b/0123456/vllm.log").exists()    # says what went wrong
 
 
 def test_it_carries_on_from_an_attached_run(run_notebook, tmp_path):

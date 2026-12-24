@@ -143,6 +143,9 @@ def test_a_visitors_question_gets_birds_own_prompt(folder):
     (("run_step", {"name": "a b", "sql": "SELECT 1"}, "Please name the step with lower-case letters."),
      ("Built the step `a b`", "Please name the step with lower-case letters.")),
     (("run_step", None, "Those arguments were not valid JSON."), ("Built the step", "Those arguments were not valid JSON.")),
+    (("reply", {"sql": "SELECT 1"}, "Submitted."), ("Wrote its query as plain text", "")),
+    (("reply", {"sql": "SELECT x"}, 'Error: column "x" does not exist'),
+     ("Wrote its query as plain text", 'Error: column "x" does not exist')),
     (("nonsense", {}, "There is no tool called nonsense."), ("Tried `nonsense`", "There is no tool called nonsense.")),
 ])
 def test_steps_are_told_in_plain_words(call, expected):
@@ -151,7 +154,7 @@ def test_steps_are_told_in_plain_words(call, expected):
 
 
 def test_a_plain_text_reply_is_a_step_too():
-    assert demo_support.describe({"said": "```sql\nSELECT 1\n```", "calls": []}) == [("Replied in plain text", "")]
+    assert demo_support.describe({"said": "Let me think.", "calls": []}) == [("Replied in plain text", "")]
 
 
 def test_connect_reads_the_env_file(tmp_path, monkeypatch, dsn):

@@ -20,7 +20,8 @@ class Tool:
 class Toolset:
     """A set of tools, and what the agent has worked out so far."""
 
-    def __init__(self, tools: dict[str, Tool]):
+    def __init__(self, db: Database, tools: dict[str, Tool]):
+        self._db = db
         self._tools = tools
         self.submitted: str | None = None   # the query the agent handed in
         self.last_good: str | None = None   # the last query that ran without an error
@@ -51,20 +52,23 @@ class Toolset:
             return answer[:LONGEST_ANSWER] + "\n(cut here: too long to show in full)"
         return answer
 
-    def hand_in(self, sql: str) -> None:
-        """The model wrote its query as plain text instead of calling submit."""
+    def hand_in(self, sql: str) -> str:
+        """Take the final query, unless it fails here the way it would fail when it is marked."""
+        error = self._db.run(sql).error
+        if error:
+            return f"Error: {error}"
         self.submitted = sql
+        return "Submitted."
 
 
 class RunAndFixTools(Toolset):
     def __init__(self, db: Database):
-        super().__init__({
+        super().__init__(db, {
             "run_sql": Tool(self._run_sql, "Run one SELECT on the database and see its first rows, or the error.",
                             {"sql": "one PostgreSQL SELECT statement"}),
-            "submit": Tool(self._submit, "Hand in your final query. This ends the task.",
+            "submit": Tool(self.hand_in, "Hand in your final query. This ends the task.",
                            {"sql": "the final PostgreSQL SELECT statement"}),
         })
-        self._db = db
 
     def _run_sql(self, sql: str) -> str:
         result = self._db.peek(sql)
@@ -72,16 +76,12 @@ class RunAndFixTools(Toolset):
             self.last_good = sql
         return show(result)
 
-    def _submit(self, sql: str) -> str:
-        self.submitted = sql
-        return "Submitted."
-
 
 class CheckedStepsTools(Toolset):
     """Builds the query from small steps, and keeps a step only once it has run."""
 
     def __init__(self, db: Database, tables: tuple[str, ...]):
-        super().__init__({
+        super().__init__(db, {
             "table_details": Tool(self._table_details, "See a table's columns, how it links to other tables, "
                                   "and three sample rows.", {"table": "the table's name"}),
             "real_values": Tool(self._real_values, "See what a column really stores, most common first and 20 at "
@@ -95,7 +95,6 @@ class CheckedStepsTools(Toolset):
             "submit": Tool(self._submit, "Hand in the query you have built. Its result is the last step's result. "
                            "This ends the task."),
         })
-        self._db = db
         self._tables = tables
         self._steps: list[tuple[str, str]] = []
 
@@ -128,11 +127,11 @@ class CheckedStepsTools(Toolset):
     def _submit(self) -> str:
         if not self._steps:
             return "There is nothing to hand in yet. Run a step first."
-        self.submitted = self.last_good
-        return "Submitted."
+        return super().hand_in(compose(self._steps))
 
-    def hand_in(self, sql: str) -> None:
-        self.submitted = sql if _starts_with_with(sql) else compose([*self._steps, ("answer", sql)])
+    def hand_in(self, sql: str) -> str:
+        """A query written as plain text may use the steps by name."""
+        return super().hand_in(sql if _starts_with_with(sql) else compose([*self._steps, ("answer", sql)]))
 
     def _own(self, table: str) -> str:
         """All of BIRD's databases share one PostgreSQL database, so keep the agent to its own tables."""

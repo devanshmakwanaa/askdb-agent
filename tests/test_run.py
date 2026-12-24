@@ -85,9 +85,10 @@ def test_two_different_runs_never_share_a_log(three_questions, dsn, out, setup, 
     assert len(load_log(out)) == 1
 
 
-def test_many_workers_log_every_question_once(dsn, out):
+def test_many_workers_log_every_question_once(dsn, out, capsys):
     questions = [make_question(id=i) for i in range(40)]
     assert run_setup("single_prompt", questions, dsn, FakeChat([RIGHT] * 40), out, "abc123", workers=4) == []
+    assert "single_prompt: 40 questions in 0.0 minutes" in capsys.readouterr().out
     assert sorted(line["question_id"] for line in load_log(out)) == list(range(40))
 
 

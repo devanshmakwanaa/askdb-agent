@@ -84,3 +84,14 @@ def test_each_step_is_reported_as_it_happens(question, db, agent):
     seen = []
     a = agent(question, db, FakeChat([call("nonsense"), Reply("```sql\nSELECT 5\n```", [], 1, 1)]), on_step=seen.append)
     assert seen == a.steps and len(seen) == 2
+
+
+def test_a_query_that_fails_is_not_accepted(question, db):
+    chat = FakeChat([call("submit", sql="SELECT nope FROM drivers"),
+                     Reply("```sql\nSELECT nada FROM drivers\n```", [], 1, 1), call("submit", sql="SELECT 3")])
+    a = run_and_fix(question, db, chat)
+    assert (a.sql, a.stop, len(a.steps)) == ("SELECT 3", "submitted", 3)
+    assert '"nope" does not exist' in chat.seen[1][-1]["content"]
+    assert chat.seen[2][-1]["role"] == "user" and '"nada" does not exist' in chat.seen[2][-1]["content"]
+    assert a.steps[1]["calls"] == [{"tool": "reply", "arguments": {"sql": "SELECT nada FROM drivers"},
+                                    "result": 'Error: column "nada" does not exist'}]

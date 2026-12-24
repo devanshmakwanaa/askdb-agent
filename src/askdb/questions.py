@@ -25,7 +25,11 @@ class Question:
 
 def load_questions(data_dir: Path) -> list[Question]:
     prompts = {row["question_id"]: row["prompt"] for row in _read_lines(data_dir / PROMPTS)}
-    schemas = json.loads((data_dir / SCHEMAS).read_text(encoding="utf-8"))
+    tables = {db_id: table_names(schema)
+              for db_id, schema in json.loads((data_dir / SCHEMAS).read_text(encoding="utf-8")).items()}
+    for db_id, names in tables.items():
+        if not names:
+            raise ValueError(f"no tables in the schema of {db_id}")
     questions = []
     for row in sorted(_read_lines(data_dir / ANSWERS), key=lambda row: row["question_id"]):
         if row["question_id"] not in prompts:
@@ -33,7 +37,7 @@ def load_questions(data_dir: Path) -> list[Question]:
         questions.append(Question(
             id=row["question_id"], db_id=row["db_id"], question=row["question"],
             hint=row["evidence"], difficulty=row["difficulty"], prompt=prompts[row["question_id"]],
-            tables=table_names(schemas[row["db_id"]]), answer_sql=row["SQL"]))
+            tables=tables[row["db_id"]], answer_sql=row["SQL"]))
     return questions
 
 

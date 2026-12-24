@@ -41,10 +41,10 @@ def run_agent(q: Question, chat: Chat, tools: Toolset, instructions: str, step_l
         reply = state["reply"]
         if not reply.tool_calls:
             sql = extract_sql(reply.text)
-            if sql:
-                tools.hand_in(sql)
-            messages = [{"role": "assistant", "content": reply.text}, {"role": "user", "content": REMINDER}]
-            step = {"said": reply.text, "calls": []}
+            result = tools.hand_in(sql) if sql else REMINDER    # a bare SQL block counts as handing in
+            messages = [{"role": "assistant", "content": reply.text}, {"role": "user", "content": result}]
+            step = {"said": reply.text,
+                    "calls": [{"tool": "reply", "arguments": {"sql": sql}, "result": result}] if sql else []}
             on_step(step)
             return {"messages": messages, "steps": [step]}
         results = [tools.call(call.name, call.arguments) for call in reply.tool_calls]

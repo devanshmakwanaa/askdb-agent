@@ -110,3 +110,12 @@ def test_a_bare_sql_block_can_use_the_steps(question, db, written, expected):
 
 def test_all_three_setups_are_listed():
     assert list(SETUPS) == ["single_prompt", "run_and_fix", "checked_steps"]
+
+
+def test_steps_that_give_too_many_rows_are_not_accepted(dsn, question):
+    db = Database(dsn, row_limit=5)
+    a = checked_steps(question, db, FakeChat([
+        call("run_step", name="all_results", sql="SELECT * FROM results"), call("submit"),
+        call("run_step", name="total", sql="SELECT count(*) FROM all_results"), call("submit")]))
+    db.close()
+    assert "more than 5 rows" in a.steps[1]["calls"][0]["result"] and a.sql.endswith("SELECT count(*) FROM all_results")

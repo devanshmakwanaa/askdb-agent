@@ -6,6 +6,7 @@ BIRD Mini-Dev is CC BY-SA 4.0, by the BIRD team: https://bird-bench.github.io
 import argparse
 import hashlib
 import shutil
+import time
 import zipfile
 from pathlib import Path
 from urllib.request import Request, urlopen
@@ -17,7 +18,6 @@ FILES = {   # where it goes: (where it comes from, SHA-256)
         "data/mini_dev_postgresql.jsonl": "ff8b561724d8e643bc906434e9e612cc43a782a385764f1c288ffe82c73cbc2c",
         "baseline_inference/mini_dev_postgresql.jsonl": "f745c324fe3ddc6d1f683d9713e9afe480addf59d71e413dfbccc1333eb11dab",
         "baseline_inference/schemas/postgresql.json": "32b57c6e29601c6b6da629f38472c63b057279a14c4bb2678a20d4663a1d0799",
-        "baseline_inference/prompt_template.txt": "62b75a140957583fb04f9cfa8962f704332f3e3cb437ddd2784783e9ee7b176a",
     }.items()},
     "minidev_0703.zip": (DATABASE, "aeb211c0e39010bbdae3838bb5e8bd27dc446ed77495b1709f85ccc9bf67f2be"),
 }
@@ -31,11 +31,19 @@ def fetch(url: str, sha256: str, target: Path) -> None:
     print(f"fetching {target.name}", flush=True)
     target.parent.mkdir(parents=True, exist_ok=True)
     part = target.with_name(target.name + ".part")
-    with urlopen(Request(url, headers={"User-Agent": "askdb-agent"}), timeout=60) as source, part.open("wb") as file:
-        shutil.copyfileobj(source, file, length=1 << 20)
+    for last_try in (False, False, True):
+        try:
+            with urlopen(Request(url, headers={"User-Agent": "askdb-agent"}), timeout=60) as source, part.open("wb") as file:
+                shutil.copyfileobj(source, file, length=1 << 20)
+            break
+        except OSError:
+            if last_try:
+                raise
+            time.sleep(20)
     if _sha256(part) != sha256:
         part.unlink()
-        raise ValueError(f"{url} gave a different file than expected, so it was not saved as {target}")
+        raise ValueError(f"{url} gave a different file than expected. The site may be busy, so try again later, "
+                         f"or download it in a browser and save it as {target} yourself.")
     part.replace(target)
 
 

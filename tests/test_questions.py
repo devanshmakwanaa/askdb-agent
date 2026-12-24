@@ -1,7 +1,7 @@
 import pytest
 from conftest import SIZES
 
-from askdb.questions import ANSWERS, load_questions, split
+from askdb.questions import ANSWERS, SCHEMAS, load_questions, split
 
 
 def test_split_is_50_and_450_without_overlap(fake_questions):
@@ -35,3 +35,9 @@ def test_a_line_separator_inside_a_question_does_not_split_it(data_dir):
     path = data_dir / ANSWERS
     path.write_text(path.read_text(encoding="utf-8").replace("How many drivers", "How many\u2028drivers"), encoding="utf-8")
     assert "How many\u2028drivers are there?" in {q.question for q in load_questions(data_dir)}
+
+
+def test_a_schema_without_tables_stops_the_load(data_dir):
+    (data_dir / SCHEMAS).write_text('{"formula_1": "TABLE drivers (driverid)"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="no tables in the schema of formula_1"):
+        load_questions(data_dir)

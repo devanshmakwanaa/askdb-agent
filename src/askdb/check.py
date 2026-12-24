@@ -33,8 +33,11 @@ def parser() -> argparse.ArgumentParser:
 
 def main(arguments: list[str] | None = None) -> None:
     args = parser().parse_args(arguments)
-    questions = load_questions(args.data)
-    dropped = check_answers(questions, Database(args.dsn))
+    questions, database = load_questions(args.data), Database(args.dsn)
+    absent = {table for q in questions for table in q.tables} - database.tables()
+    if absent:
+        raise SystemExit(f"The database has no {', '.join(sorted(absent))}. Load it again with load_postgres.sh.")
+    dropped = check_answers(questions, database)
     for id, reason in dropped:
         print(f"question {id}: {reason}")
     args.out.parent.mkdir(parents=True, exist_ok=True)

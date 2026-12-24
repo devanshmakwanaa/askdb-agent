@@ -42,6 +42,11 @@ class Database:
         """The first rows and the full count, for a model to look at."""
         return self._select(sql, rows, count_all=True)
 
+    def tables(self) -> set[str]:
+        """Every table's name, in lower case."""
+        return {name for name, in self._query("SELECT lower(table_name) FROM information_schema.tables "
+                                              "WHERE table_schema = 'public'")}
+
     def describe(self, table: str) -> str:
         """A table's columns, links and size, with three sample rows."""
         table = self._known_table(table)
