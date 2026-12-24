@@ -36,7 +36,9 @@ def run_agent(q: Question, chat: Chat, tools: Toolset, instructions: str, step_l
     def act(state: State) -> dict:
         reply = state["reply"]
         if not reply.tool_calls:
-            tools.submitted = extract_sql(reply.text)   # a bare SQL block counts as handing in
+            sql = extract_sql(reply.text)
+            if sql:
+                tools.hand_in(sql)
             messages = [{"role": "assistant", "content": reply.text}, {"role": "user", "content": REMINDER}]
             return {"messages": messages, "steps": [{"said": reply.text, "calls": []}]}
         results = [tools.call(call.name, call.arguments) for call in reply.tool_calls]

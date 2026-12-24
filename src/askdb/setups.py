@@ -1,17 +1,24 @@
 """The three ways of answering a question that this project compares."""
 
 import time
+from collections.abc import Callable
 
 from askdb.agent import run_agent
 from askdb.db import Database
 from askdb.llm import Attempt, Chat, extract_sql
 from askdb.questions import Question
-from askdb.tools import RunAndFixTools
+from askdb.tools import CheckedStepsTools, RunAndFixTools
 
 RUN_AND_FIX = """\
 You can test queries with run_sql before you answer. Check the rows against the question: the right \
 columns, the right filter, a sensible number of rows. An empty result can be correct, so only change \
 a query when you can say what is wrong with it. When you are satisfied, call submit with your final query."""
+
+CHECKED_STEPS = """\
+Build the query in small steps. Look up any table or stored value you are unsure about first. Then use \
+run_step for one piece at a time: filter, join, group, pick the final columns. A step can use earlier \
+steps by name. Read the row count after each step, because a wrong join usually shows up there. When the \
+last step returns exactly what the question asks for, call submit."""
 
 
 def single_prompt(q: Question, db: Database, chat: Chat) -> Attempt:
@@ -26,3 +33,12 @@ def single_prompt(q: Question, db: Database, chat: Chat) -> Attempt:
 def run_and_fix(q: Question, db: Database, chat: Chat) -> Attempt:
     """The same prompt, plus the chance to run a query, read the result and try again."""
     return run_agent(q, chat, RunAndFixTools(db), RUN_AND_FIX)
+
+
+def checked_steps(q: Question, db: Database, chat: Chat) -> Attempt:
+    """The same prompt, plus tools to look things up and build the query one tested step at a time."""
+    return run_agent(q, chat, CheckedStepsTools(db, q.tables), CHECKED_STEPS)
+
+
+SETUPS: dict[str, Callable[[Question, Database, Chat], Attempt]] = {
+    "single_prompt": single_prompt, "run_and_fix": run_and_fix, "checked_steps": checked_steps}

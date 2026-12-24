@@ -3,7 +3,7 @@ from fake_chat import FakeChat, call
 from askdb.db import Result
 from askdb.llm import Reply, ToolCall, TooLong
 from askdb.setups import run_and_fix
-from askdb.tools import show
+from askdb.tools import RunAndFixTools, show
 
 
 def test_fixes_its_own_error(question, db):
@@ -62,9 +62,14 @@ def test_show_says_when_rows_are_missing():
     assert text.startswith("40 rows, showing the first 2") and "n\n1\n2" in text
 
 
-def test_show_caps_very_wide_results():
-    wide = Result([f"c{i}" for i in range(80)], [("x" * 200,) * 80] * 10, total=10, error=None, seconds=0)
-    assert len(show(wide)) < 4200 and show(wide).endswith("(cut here; select fewer columns)")
+def test_very_wide_results_are_cut(db):
+    columns = ", ".join(f"repeat('x', 200) AS c{i}" for i in range(80))
+    text = RunAndFixTools(db).call("run_sql", {"sql": f"SELECT {columns}"})
+    assert len(text) < 4100 and text.endswith("(cut here: too long to show in full)")
+
+
+def test_an_empty_argument_counts_as_missing(db):
+    assert "run_sql needs: sql" in RunAndFixTools(db).call("run_sql", {"sql": None})
 
 
 def test_a_conversation_that_outgrows_the_model_hands_in_the_last_working_query(question, db):

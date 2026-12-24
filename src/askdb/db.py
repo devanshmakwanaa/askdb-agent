@@ -14,6 +14,10 @@ from psycopg import errors
 from psycopg.sql import SQL, Identifier
 
 
+class LookupFailed(LookupError):
+    """Nothing to show for a table or column. The message is written for the model to read."""
+
+
 @dataclass(frozen=True)
 class Result:
     columns: list[str]
@@ -59,7 +63,7 @@ class Database:
         names = self._columns(table)
         name = next((n for n in names if n.lower() == column.lower()), None)
         if name is None:
-            raise LookupError(f"no column called {column} in {table}. Its columns are: {', '.join(names)}")
+            raise LookupFailed(f"no column called {column} in {table}. Its columns are: {', '.join(names)}")
         pattern = "%" + contains.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
         return self._query(
             SQL("SELECT {0}::text, count(*) FROM {1} WHERE {0}::text ILIKE %s GROUP BY 1 ORDER BY 2 DESC, 1 LIMIT %s")
@@ -91,8 +95,13 @@ class Database:
         return Result(columns, found, total, None, seconds)
 
     def _query(self, sql, parameters: Sequence = ()) -> list[tuple]:
-        with self._read_only() as conn:
-            return conn.execute(sql, parameters).fetchall()
+        try:
+            with self._read_only() as conn:
+                return conn.execute(sql, parameters).fetchall()
+        except psycopg.Error as error:
+            if self._conn is None or self._conn.closed:
+                raise
+            raise LookupFailed(self._explain(error)) from error
 
     def _read_only(self):
         if self._conn is None or self._conn.closed:
@@ -104,7 +113,7 @@ class Database:
         found = self._query("SELECT table_name FROM information_schema.tables "
                             "WHERE table_schema = 'public' AND lower(table_name) = lower(%s)", [table])
         if not found:
-            raise LookupError(f"no table called {table}")
+            raise LookupFailed(f"no table called {table}")
         return found[0][0]
 
     def _columns(self, table: str) -> dict[str, str]:
@@ -133,8 +142,11 @@ class _RolledBack:
 
 
 def table_text(columns: list[str], rows: list[tuple], width: int = 80) -> str:
-    """Rows as plain text, with long values cut so they don't fill the model's memory."""
-    def cell(value) -> str:
-        text = "NULL" if value is None else str(value).replace("\n", " ")
-        return text if len(text) <= width else text[:width] + "…"
-    return "\n".join([" | ".join(columns), *(" | ".join(cell(value) for value in row) for row in rows)])
+    """Rows as plain text."""
+    return "\n".join([" | ".join(columns), *(" | ".join(short(value, width) for value in row) for row in rows)])
+
+
+def short(value, width: int = 80) -> str:
+    """One value on one line, cut if it is long, so it doesn't fill the model's memory."""
+    text = "NULL" if value is None else " ".join(str(value).splitlines())
+    return text if len(text) <= width else text[:width] + "…"
