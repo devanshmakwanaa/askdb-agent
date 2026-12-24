@@ -55,11 +55,15 @@ def _check_fair(logs: list[list[dict]]) -> None:
             raise ValueError(f"these logs can't be compared: {key} differs")
 
 
-def main(arguments: list[str] | None = None) -> None:
+def parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="python -m askdb.report", description=__doc__.splitlines()[0])
     p.add_argument("logs", type=Path, nargs="+", metavar="LOG", help="one log per setup, written by askdb.run")
     p.add_argument("--readme", type=Path, help="write the scores between <!-- scores --> and <!-- /scores -->")
-    args = p.parse_args(arguments)
+    return p
+
+
+def main(arguments: list[str] | None = None) -> None:
+    args = parser().parse_args(arguments)
     logs: dict[str, list[dict]] = {}
     for path in args.logs:
         log = load_log(path)

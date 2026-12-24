@@ -112,3 +112,10 @@ def test_the_command_runs_a_part_and_says_what_is_missing(fake_questions, tmp_pa
     main(command)
     assert "19 done" in capsys.readouterr().out
     assert {line["question_id"] for line in load_log(out)} == {q.id for q in others}
+
+
+def test_out_of_time_leaves_the_rest_for_the_next_run(three_questions, dsn, out, capsys):
+    chat = FakeChat([RIGHT] * 3)
+    assert run_setup("single_prompt", three_questions, dsn, chat, out, "abc123", max_minutes=0) == [1, 2, 3]
+    assert chat.seen == [] and "out of time" in capsys.readouterr().out
+    assert run_setup("single_prompt", three_questions, dsn, chat, out, "abc123") == []

@@ -5,9 +5,10 @@ Safe to stop at any time: running the same command again only does what is missi
 
 import argparse
 import json
-import sys
+import math
 import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 from queue import SimpleQueue
@@ -40,8 +41,11 @@ def mark(sql: str | None, q: Question, db: Database) -> tuple[bool, bool, str | 
 
 
 def run_setup(setup: str, questions: list[Question], dsn: str, chat: Chat, out: Path, commit: str,
-              workers: int = 4) -> list[int]:
-    """Answer and log every question that isn't in the log yet. Returns the ids that are still missing."""
+              workers: int = 4, max_minutes: float = math.inf) -> list[int]:
+    """Answer and log every question that isn't in the log yet. Returns the ids that are still missing.
+
+    After `max_minutes` it starts no new question, so a session with a time limit can end cleanly.
+    """
     run = {"setup": setup, "model": chat.model, "commit": commit}
     done = _resume(out, run, questions)
     todo = [q for q in questions if q.id not in done]
@@ -49,9 +53,12 @@ def run_setup(setup: str, questions: list[Question], dsn: str, chat: Chat, out: 
     for _ in range(workers):
         databases.put(Database(dsn))
     write = threading.Lock()
-    missing = []
+    missing: dict[int, str] = {}   # id -> why
+    start = time.perf_counter()
 
     def answer(q: Question) -> None:
+        if time.perf_counter() - start >= max_minutes * 60:
+            raise TimeoutError("out of time")
         db = databases.get()
         try:
             attempt = SETUPS[setup](q, db, chat)
@@ -66,19 +73,22 @@ def run_setup(setup: str, questions: list[Question], dsn: str, chat: Chat, out: 
         with write, out.open("a", encoding="utf-8") as log:
             log.write(line + "\n")
 
-    start = time.perf_counter()
     with ThreadPoolExecutor(workers) as pool:
         jobs = {pool.submit(answer, q): q for q in todo}
         for count, job in enumerate(as_completed(jobs), 1):
-            # A dead model server or database says nothing about the answer, so it is not marked wrong.
-            if job.exception():
-                missing.append(jobs[job].id)
-                print(f"question {jobs[job].id} has no answer yet: {job.exception()!r}", file=sys.stderr)
-            if count % 10 == 0:
-                left = (time.perf_counter() - start) / count * (len(todo) - count) / 60
-                print(f"{setup}: {count} of {len(todo)}, about {left:.0f} minutes left", flush=True)
+            try:
+                job.result()
+            except Exception as error:
+                # Not marked wrong: a dead model server or database says nothing about the answer.
+                missing[jobs[job].id] = f"{type(error).__name__}: {error}"
+            else:
+                if count % 10 == 0:
+                    left = (time.perf_counter() - start) / count * (len(todo) - count) / 60
+                    print(f"{setup}: {count} of {len(todo)}, about {left:.0f} minutes left", flush=True)
     while not databases.empty():
         databases.get().close()
+    for reason, count in Counter(missing.values()).items():
+        print(f"{setup}: {count} without an answer yet. {reason}", flush=True)
     return sorted(missing)
 
 
@@ -113,6 +123,7 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--out", type=Path, required=True, help="log file, one line per question")
     p.add_argument("--extra-body", type=json.loads, help="extra settings for the model server, as JSON")
     p.add_argument("--dropped", type=Path, help="questions to leave out, written by askdb.check")
+    p.add_argument("--max-minutes", type=float, default=math.inf, help="start no new question after this long")
     p.add_argument("--final", action="store_true", help="needed for the exam, which is run once")
     return p
 
@@ -124,7 +135,7 @@ def main(arguments: list[str] | None = None) -> None:
     dropped = json.loads(args.dropped.read_text(encoding="utf-8")) if args.dropped else []
     questions = choose(load_questions(args.data), args.part, {line["question_id"] for line in dropped})
     chat = OpenAIChat(args.base_url, args.model, extra_body=args.extra_body)
-    missing = run_setup(args.setup, questions, args.dsn, chat, args.out, args.commit)
+    missing = run_setup(args.setup, questions, args.dsn, chat, args.out, args.commit, max_minutes=args.max_minutes)
     if missing:
         raise SystemExit(f"{len(missing)} missing, run it again")
     print(f"{len(questions)} done")

@@ -2,10 +2,15 @@
 data/
 *.zip
 
+# results from Kaggle; only the exam's belong in the repo
+results/*
+!results/exam/
+
 # secrets
 .env
 
 # Python
+build/
 __pycache__/
 *.egg-info/
 .venv/
