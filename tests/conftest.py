@@ -32,29 +32,33 @@ def fake_questions():
     return [make_question(id=i, db_id=db_id) for i, db_id in enumerate(db_ids)]
 
 
-@pytest.fixture
-def data_dir(tmp_path):
-    """Two questions in the same three files BIRD publishes."""
-    rows = [{"question_id": 0, "db_id": "formula_1", "question": "How many drivers are there?",
-             "evidence": "", "SQL": "SELECT count(*) FROM drivers", "difficulty": "simple"},
-            {"question_id": 1, "db_id": "formula_1", "question": "How many races were held in 2008?",
-             "evidence": "2008 refers to year", "SQL": "SELECT count(*) FROM races WHERE year = 2008",
-             "difficulty": "moderate"}]
+def write_data(folder, rows):
+    """Questions in the same three files BIRD publishes."""
     schema = ("CREATE TABLE results (\n    resultid integer\n);\n\nCREATE TABLE drivers (\n    driverid integer\n);"
               "\n\nCREATE TABLE races (\n    raceid integer\n);")
 
     def write_lines(name, lines):
-        path = tmp_path / name
+        path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
 
     write_lines("data/mini_dev_postgresql.jsonl", reversed(rows))
     write_lines("baseline_inference/mini_dev_postgresql.jsonl",
                 [{"question_id": r["question_id"], "prompt": f"Task Overview:\n{r['question']}"} for r in rows])
-    schemas = tmp_path / "baseline_inference/schemas/postgresql.json"
+    schemas = folder / "baseline_inference/schemas/postgresql.json"
     schemas.parent.mkdir(parents=True)
-    schemas.write_text(json.dumps({"formula_1": schema}), encoding="utf-8")
-    return tmp_path
+    schemas.write_text(json.dumps({r["db_id"]: schema for r in rows}), encoding="utf-8")
+    return folder
+
+
+@pytest.fixture
+def data_dir(tmp_path):
+    return write_data(tmp_path / "bird", [
+        {"question_id": 0, "db_id": "formula_1", "question": "How many drivers are there?",
+         "evidence": "", "SQL": "SELECT count(*) FROM drivers", "difficulty": "simple"},
+        {"question_id": 1, "db_id": "formula_1", "question": "How many races were held in 2008?",
+         "evidence": "2008 refers to year", "SQL": "SELECT count(*) FROM races WHERE year = 2008",
+         "difficulty": "moderate"}])
 
 
 @pytest.fixture(scope="session")

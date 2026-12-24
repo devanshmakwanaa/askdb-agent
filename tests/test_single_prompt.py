@@ -1,7 +1,7 @@
 import pytest
 from fake_chat import FakeChat
 
-from askdb.llm import Reply, extract_sql
+from askdb.llm import Reply, TooLong, extract_sql
 from askdb.setups import single_prompt
 
 
@@ -26,3 +26,8 @@ def test_extract_sql(text, sql):
 def test_no_sql_is_recorded(question, db):
     a = single_prompt(question, db, FakeChat([Reply("no idea", [], 10, 3)]))
     assert (a.sql, a.stop, a.tokens_out) == (None, "no_sql", 3)
+
+
+def test_a_prompt_that_does_not_fit_is_recorded(question, db):
+    a = single_prompt(question, db, FakeChat([TooLong("maximum context length is 16384 tokens")]))
+    assert (a.sql, a.stop, a.steps) == (None, "too_long", [])

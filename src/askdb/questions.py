@@ -69,4 +69,4 @@ def split(questions: list[Question], practice_size: int = 50) -> tuple[list[Ques
 
 
 def _read_lines(path: Path) -> list[dict]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").split("\n") if line.strip()]

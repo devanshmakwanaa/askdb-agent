@@ -5,7 +5,7 @@ from collections.abc import Callable
 
 from askdb.agent import run_agent
 from askdb.db import Database
-from askdb.llm import Attempt, Chat, extract_sql
+from askdb.llm import Attempt, Chat, TooLong, extract_sql
 from askdb.questions import Question
 from askdb.tools import CheckedStepsTools, RunAndFixTools
 
@@ -24,7 +24,10 @@ last step returns exactly what the question asks for, call submit."""
 def single_prompt(q: Question, db: Database, chat: Chat) -> Attempt:
     """BIRD's own prompt, one reply, no tools. This is the score to beat."""
     start = time.perf_counter()
-    reply = chat.ask([{"role": "user", "content": q.prompt}])
+    try:
+        reply = chat.ask([{"role": "user", "content": q.prompt}])
+    except TooLong:
+        return Attempt(None, [], 0, 0, time.perf_counter() - start, "too_long")
     sql = extract_sql(reply.text)
     return Attempt(sql, [{"said": reply.text, "calls": []}], reply.tokens_in, reply.tokens_out,
                    time.perf_counter() - start, "submitted" if sql else "no_sql")
