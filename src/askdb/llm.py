@@ -5,11 +5,15 @@ import re
 from dataclasses import dataclass
 from typing import Protocol
 
-from openai import OpenAI, RateLimitError
+from openai import BadRequestError, OpenAI, RateLimitError
 
 
 class DailyLimitReached(Exception):
     """Today's free calls are used up."""
+
+
+class TooLong(Exception):
+    """The conversation no longer fits in the model's memory."""
 
 
 @dataclass(frozen=True)
@@ -35,7 +39,7 @@ class Attempt:
     tokens_in: int
     tokens_out: int
     seconds: float
-    stop: str                # "submitted", "step_limit" or "no_sql"
+    stop: str                # "submitted", "step_limit", "too_long" or "no_sql"
 
 
 class Chat(Protocol):
@@ -61,6 +65,10 @@ class OpenAIChat:
         except RateLimitError as error:
             if "per day" in str(error):
                 raise DailyLimitReached(str(error)) from error
+            raise
+        except BadRequestError as error:
+            if "context length" in str(error):
+                raise TooLong(str(error)) from error
             raise
         message = response.choices[0].message
         calls = [ToolCall(c.id, c.function.name, _parse(c.function.arguments)) for c in message.tool_calls or []]

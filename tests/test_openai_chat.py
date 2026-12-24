@@ -6,7 +6,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 
-from askdb.llm import DailyLimitReached, OpenAIChat, ToolCall
+from askdb.llm import DailyLimitReached, OpenAIChat, ToolCall, TooLong
 
 
 @pytest.fixture
@@ -64,4 +64,10 @@ def test_reads_tool_calls_and_flags_broken_ones(server):
 def test_daily_limit_has_its_own_error(server):
     server.answer = 429, {"error": {"message": "Rate limit reached for model on requests per day (RPD): Limit 100"}}
     with pytest.raises(DailyLimitReached):
+        OpenAIChat(server.url, "m").ask([{"role": "user", "content": "hi"}])
+
+
+def test_a_conversation_that_is_too_long_has_its_own_error(server):
+    server.answer = 400, {"error": {"message": "This model's maximum context length is 16384 tokens. However, you requested 17000."}}
+    with pytest.raises(TooLong):
         OpenAIChat(server.url, "m").ask([{"role": "user", "content": "hi"}])
