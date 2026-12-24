@@ -1,0 +1,16 @@
+# A printed timing sheet: white paper, black ink, square corners, and purple for the fastest lap.
+[theme]
+base = "light"
+primaryColor = "#6d28c9"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f2f3f5"
+textColor = "#16181d"
+borderColor = "#c9ccd3"
+orangeColor = "#b45309"
+font = "Barlow:https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&display=swap, sans-serif"
+headingFont = "Barlow Condensed:https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&display=swap, sans-serif"
+headingFontWeights = 600
+baseRadius = "none"
+
+[client]
+toolbarMode = "minimal"

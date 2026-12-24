@@ -1,0 +1,33 @@
+# The demo's database. The first start loads BIRD's data, which takes a few minutes:
+#
+#   docker compose up
+#
+# It is ready when `load` says "BIRD's databases are ready". Ctrl+C stops it, and the data stays.
+services:
+  db:
+    image: postgres:14
+    environment:
+      POSTGRES_PASSWORD: postgres
+    ports:
+      - "127.0.0.1:5433:5432"   # 5433, so it can't clash with a PostgreSQL that is already installed
+    shm_size: 512mb
+    volumes:
+      - bird:/var/lib/postgresql/data
+    healthcheck:
+      test: pg_isready -U postgres -h 127.0.0.1
+      interval: 2s
+      retries: 60
+
+  load:
+    image: postgres:14
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ./data/BIRD_dev.sql:/data/BIRD_dev.sql:ro
+      - ./scripts:/scripts:ro
+      - ./sql:/sql:ro
+    command: bash /scripts/load_postgres.sh /data/BIRD_dev.sql "host=db user=postgres password=postgres"
+
+volumes:
+  bird:

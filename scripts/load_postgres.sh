@@ -21,7 +21,10 @@ count_tables() {
 sql -d "$admin dbname=postgres" --set name="$name" <<'SQL'
 SELECT 'CREATE ROLE xiaolongli NOLOGIN'
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'xiaolongli') \gexec
-SELECT format('CREATE DATABASE %I TEMPLATE template0 ENCODING ''UTF8'' LOCALE ''C.UTF-8''', :'name')
+-- C.UTF-8 sorts text the same way on Linux and in Docker. Windows doesn't have it, so there the server's own order is used.
+SELECT format('CREATE DATABASE %I TEMPLATE template0 ENCODING ''UTF8''', :'name')
+       || CASE WHEN EXISTS (SELECT FROM pg_collation WHERE lower(replace(collname, '-', '')) = 'c.utf8')
+               THEN ' LOCALE ''C.UTF-8''' ELSE '' END
 WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = :'name') \gexec
 SQL
 

@@ -6,6 +6,7 @@ The two agents differ only in the tools and instructions they are given.
 import json
 import operator
 import time
+from collections.abc import Callable
 from typing import Annotated, TypedDict
 
 from langgraph.graph import END, START, StateGraph
@@ -25,7 +26,10 @@ class State(TypedDict):
     reply: Reply | None      # None once the conversation no longer fits in the model's memory
 
 
-def run_agent(q: Question, chat: Chat, tools: Toolset, instructions: str, step_limit: int = 8) -> Attempt:
+def run_agent(q: Question, chat: Chat, tools: Toolset, instructions: str, step_limit: int = 8,
+              on_step: Callable[[dict], None] = lambda step: None) -> Attempt:
+    """`on_step` is told about each step as soon as it is done, so the demo page can show it."""
+
     def think(state: State) -> dict:
         try:
             reply = chat.ask(state["messages"], tools.specs)
@@ -40,7 +44,9 @@ def run_agent(q: Question, chat: Chat, tools: Toolset, instructions: str, step_l
             if sql:
                 tools.hand_in(sql)
             messages = [{"role": "assistant", "content": reply.text}, {"role": "user", "content": REMINDER}]
-            return {"messages": messages, "steps": [{"said": reply.text, "calls": []}]}
+            step = {"said": reply.text, "calls": []}
+            on_step(step)
+            return {"messages": messages, "steps": [step]}
         results = [tools.call(call.name, call.arguments) for call in reply.tool_calls]
         messages = [{"role": "assistant", "content": reply.text, "tool_calls": [
             {"id": call.id, "type": "function",
@@ -50,7 +56,9 @@ def run_agent(q: Question, chat: Chat, tools: Toolset, instructions: str, step_l
                      for call, result in zip(reply.tool_calls, results)]
         calls = [{"tool": call.name, "arguments": call.arguments, "result": result}
                  for call, result in zip(reply.tool_calls, results)]
-        return {"messages": messages, "steps": [{"said": reply.text, "calls": calls}]}
+        step = {"said": reply.text, "calls": calls}
+        on_step(step)
+        return {"messages": messages, "steps": [step]}
 
     def after_thinking(state: State) -> str:
         return END if state["reply"] is None else "act"

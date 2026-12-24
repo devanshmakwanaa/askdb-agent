@@ -71,3 +71,9 @@ def test_a_conversation_that_is_too_long_has_its_own_error(server):
     server.answer = 400, {"error": {"message": "This model's maximum context length is 16384 tokens. However, you requested 17000."}}
     with pytest.raises(TooLong):
         OpenAIChat(server.url, "m").ask([{"role": "user", "content": "hi"}])
+
+
+def test_a_request_too_large_for_groqs_free_plan_counts_as_too_long(server):
+    server.answer = 413, {"error": {"message": "Request too large on tokens per minute (TPM): Limit 8000, Requested 9500"}}
+    with pytest.raises(TooLong):
+        OpenAIChat(server.url, "m").ask([{"role": "user", "content": "hi"}])

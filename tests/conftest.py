@@ -37,6 +37,11 @@ def write_data(folder, rows):
     schema = ("CREATE TABLE results (\n    resultid integer\n);\n\nCREATE TABLE drivers (\n    driverid integer\n);"
               "\n\nCREATE TABLE races (\n    raceid integer\n);")
 
+    def prompt(row):
+        block = f"{row['evidence']}\n{row['question']}" if row["evidence"] else row["question"]
+        return (f"Task Overview:\nWrite SQL.\n\nDatabase Engine:\nPostgreSQL\n\nDatabase Schema:\n{schema}\n"
+                f"This schema describes the database.\n\nQuestion:\n{block}\n\nInstructions:\n- Return only what is asked.")
+
     def write_lines(name, lines):
         path = folder / name
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -44,7 +49,7 @@ def write_data(folder, rows):
 
     write_lines("data/mini_dev_postgresql.jsonl", reversed(rows))
     write_lines("baseline_inference/mini_dev_postgresql.jsonl",
-                [{"question_id": r["question_id"], "prompt": f"Task Overview:\n{r['question']}"} for r in rows])
+                [{"question_id": r["question_id"], "prompt": prompt(r)} for r in rows])
     schemas = folder / "baseline_inference/schemas/postgresql.json"
     schemas.parent.mkdir(parents=True)
     schemas.write_text(json.dumps({r["db_id"]: schema for r in rows}), encoding="utf-8")

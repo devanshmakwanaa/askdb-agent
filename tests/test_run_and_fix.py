@@ -1,8 +1,9 @@
+import pytest
 from fake_chat import FakeChat, call
 
 from askdb.db import Result
 from askdb.llm import Reply, ToolCall, TooLong
-from askdb.setups import run_and_fix
+from askdb.setups import checked_steps, run_and_fix
 from askdb.tools import RunAndFixTools, show
 
 
@@ -76,3 +77,10 @@ def test_a_conversation_that_outgrows_the_model_hands_in_the_last_working_query(
     chat = FakeChat([call("run_sql", sql="SELECT 1"), TooLong("maximum context length is 16384 tokens")])
     a = run_and_fix(question, db, chat)
     assert (a.sql, a.stop, len(a.steps)) == ("SELECT 1", "too_long", 1)
+
+
+@pytest.mark.parametrize("agent", [run_and_fix, checked_steps])
+def test_each_step_is_reported_as_it_happens(question, db, agent):
+    seen = []
+    a = agent(question, db, FakeChat([call("nonsense"), Reply("```sql\nSELECT 5\n```", [], 1, 1)]), on_step=seen.append)
+    assert seen == a.steps and len(seen) == 2

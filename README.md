@@ -24,6 +24,37 @@ One open model answers every question three ways, so any gap comes from the meth
 - **Marking:** an answer is right when its rows match the rows of BIRD's own answer. Row order and repeated rows don't count, column order does, and numbers must agree to 4 decimal places.
 - **Safety:** the model can't change any data. Its login may only read, every query runs in a read-only transaction that is always undone, and a query stops after 30 seconds.
 
+## Try the demo
+
+Ask the Formula 1 database a question, and the page shows each step the agent takes.
+
+You need Python 3.11 or newer, [Docker Desktop](https://www.docker.com/products/docker-desktop/), a free [Groq key](https://console.groq.com/keys) and about 5 GB of disk space.
+
+1. Install the project and download BIRD's data, which is under 1 GB:
+
+   ```bash
+   pip install -e ".[demo]"
+   python -m askdb.fetch --data data
+   ```
+
+2. Copy `.env.example` to `.env` and paste your Groq key into it.
+
+3. Start the database and wait until it says `BIRD's databases are ready`. Only the first start is slow.
+
+   ```bash
+   docker compose up
+   ```
+
+4. In a second terminal, open the page:
+
+   ```bash
+   streamlit run app/demo.py
+   ```
+
+Groq's free plan allows 100 model calls a day, which is enough for about 15 questions.
+
+**Without Docker:** use your own PostgreSQL 14 or newer. Run `bash scripts/load_postgres.sh data/BIRD_dev.sql "host=127.0.0.1 user=postgres password=..."`, then change `port=5433` to your port in `.env`. On Windows, use Git Bash, with PostgreSQL's `bin` folder on the PATH.
+
 ## Run the scoring
 
 It runs on Kaggle's free GPU. Open [`notebooks/kaggle.ipynb`](notebooks/kaggle.ipynb) there and follow its first cell.

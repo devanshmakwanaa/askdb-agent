@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from typing import Protocol
 
-from openai import BadRequestError, OpenAI, RateLimitError
+from openai import APIStatusError, OpenAI, RateLimitError
 
 
 class DailyLimitReached(Exception):
@@ -66,8 +66,8 @@ class OpenAIChat:
             if "per day" in str(error):
                 raise DailyLimitReached(str(error)) from error
             raise
-        except BadRequestError as error:
-            if "context length" in str(error):
+        except APIStatusError as error:
+            if error.status_code == 413 or "context length" in str(error):    # 413 is Groq's word for it
                 raise TooLong(str(error)) from error
             raise
         message = response.choices[0].message
