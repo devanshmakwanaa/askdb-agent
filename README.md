@@ -57,7 +57,7 @@ Groq's free plan allows 100 model calls a day, which is enough for about 15 ques
 
 ## Run the scoring
 
-It runs on Kaggle's free GPU. Open [`notebooks/kaggle.ipynb`](notebooks/kaggle.ipynb) there and follow its first cell.
+It runs on Kaggle's free GPU. [Open the notebook in Kaggle](https://www.kaggle.com/kernels/welcome?src=https://github.com/devanshmakwanaa/askdb-agent/blob/main/notebooks/kaggle.ipynb) and follow its first cell.
 
 ## Run the tests
 
@@ -70,6 +70,10 @@ pytest
 ```
 
 In PowerShell, the second line is `$env:ASKDB_TEST_ADMIN_DSN = "host=127.0.0.1 user=postgres password=postgres dbname=postgres"`.
+
+## Why it is built this way
+
+[`docs/build-notes.md`](docs/build-notes.md) lists the choices behind the code, why each was made, and what has not been tested yet.
 
 ## Credits
 

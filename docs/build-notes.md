@@ -1,6 +1,6 @@
 # Build notes
 
-The choices made while building that the design left open, what has not been tested yet, and small things left alone.
+The choices made while building and the reasons behind them, what has not been tested yet, and small things left alone.
 
 ## Not tested yet
 
@@ -54,7 +54,7 @@ The choices made while building that the design left open, what has not been tes
 | Choice | Why | If it's wrong |
 | --- | --- | --- |
 | A visitor's question takes the place of the question in one of BIRD's own prompts | The demo then uses the prompt that is scored | The page says so the first time it is used |
-| Each step appears on the page as it happens | The design says "watch the agent work" | Nothing is lost |
+| Each step appears on the page as it happens | The page is there to show the agent working | Nothing is lost |
 | The model is asked to think briefly | Groq's free plan allows 8,000 tokens a minute | One setting changes |
 | Docker's PostgreSQL uses port 5433 | Another PostgreSQL may already use 5432 | Two lines change |
 
