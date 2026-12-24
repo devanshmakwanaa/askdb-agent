@@ -1,0 +1,15 @@
+# BIRD's data is downloaded, never committed
+data/
+*.zip
+
+# secrets
+.env
+
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+
+# build notes
+.superpowers/

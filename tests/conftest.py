@@ -1,0 +1,49 @@
+import json
+
+import pytest
+
+from askdb.questions import Question
+
+# How many questions BIRD Mini-Dev 2026 has for each database.
+SIZES = {"california_schools": 30, "card_games": 52, "codebase_community": 49,
+         "debit_card_specializing": 30, "european_football_2": 51, "financial": 32,
+         "formula_1": 66, "student_club": 48, "superhero": 52,
+         "thrombosis_prediction": 50, "toxicology": 40}
+
+
+def make_question(id=1, db_id="formula_1", answer_sql="SELECT count(*) FROM drivers", **fields):
+    return Question(**{
+        "id": id, "db_id": db_id, "question": "How many drivers are there?", "hint": "",
+        "difficulty": "simple", "prompt": "Task Overview:\nHow many drivers are there?",
+        "tables": ("drivers", "races", "results"), "answer_sql": answer_sql, **fields})
+
+
+@pytest.fixture
+def fake_questions():
+    db_ids = [db_id for db_id, size in SIZES.items() for _ in range(size)]
+    return [make_question(id=i, db_id=db_id) for i, db_id in enumerate(db_ids)]
+
+
+@pytest.fixture
+def data_dir(tmp_path):
+    """Two questions in the same three files BIRD publishes."""
+    rows = [{"question_id": 0, "db_id": "formula_1", "question": "How many drivers are there?",
+             "evidence": "", "SQL": "SELECT count(*) FROM drivers", "difficulty": "simple"},
+            {"question_id": 1, "db_id": "formula_1", "question": "How many races were held in 2008?",
+             "evidence": "2008 refers to year", "SQL": "SELECT count(*) FROM races WHERE year = 2008",
+             "difficulty": "moderate"}]
+    schema = ("CREATE TABLE results (\n    resultid integer\n);\n\nCREATE TABLE drivers (\n    driverid integer\n);"
+              "\n\nCREATE TABLE races (\n    raceid integer\n);")
+
+    def write_lines(name, lines):
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf-8")
+
+    write_lines("data/mini_dev_postgresql.jsonl", reversed(rows))
+    write_lines("baseline_inference/mini_dev_postgresql.jsonl",
+                [{"question_id": r["question_id"], "prompt": f"Task Overview:\n{r['question']}"} for r in rows])
+    schemas = tmp_path / "baseline_inference/schemas/postgresql.json"
+    schemas.parent.mkdir(parents=True)
+    schemas.write_text(json.dumps({"formula_1": schema}), encoding="utf-8")
+    return tmp_path
